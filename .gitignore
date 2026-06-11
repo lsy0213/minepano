@@ -1,0 +1,30 @@
+# ===== Python =====
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.env
+.ipynb_checkpoints/
+
+# ===== 编辑器 / IDE =====
+.idea/
+.vscode/
+.DS_Store
+
+# ===== Claude Code 本地配置(个人,不入库)=====
+.claude/settings.local.json
+
+# ===== 数据与产物(大文件 / 机器生成,不入库)=====
+# 整目录排除内容,仅保留 .gitkeep 占位,clone 后目录结构仍在
+data/*
+outputs/*
+calib/*
+cache/*
+!data/.gitkeep
+!outputs/.gitkeep
+!calib/.gitkeep
+!cache/.gitkeep
+
+# 标定结果无论放哪都不入库
+*.npz

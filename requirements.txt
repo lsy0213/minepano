@@ -1,0 +1,12 @@
+# ── 第1层:基础(静态拼接 + CPU 实时)── 必装 ──
+opencv-contrib-python>=4.8.0   # 必须 contrib 版,普通版缺拼接细节模块
+numpy>=1.24.0
+PyYAML>=6.0
+
+# ── 第2层:GPU 实时(可选,需 NVIDIA 显卡)── 单独装,不在本文件 ──
+# PyTorch(CUDA 版,自带 runtime,只要驱动够新,系统 CUDA 版本无需匹配):
+#   pip install torch torchvision --index-url https://download.pytorch.org/whl/cu128
+# 全 GPU 管线的 NVDEC 硬解:
+#   pip install PyNvVideoCodec
+# 视频编码:系统需装有 ffmpeg(命令行可用,支持 libx264 / h264_nvenc)
+

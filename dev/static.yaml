@@ -1,0 +1,23 @@
+# minepano 默认配置
+# run_stitch.py 默认读取本文件。改路径/参数只需编辑这里,无需动代码。
+# 命令行参数会覆盖这里的对应项(临时换输入输出时用)。
+
+input:
+  dir: data/samples          # 输入图片文件夹
+  detector: orb              # orb 或 sift
+
+diagnose:
+  enabled: true
+  min_matches: 15            # 相邻图匹配点低于此值判为"重叠不足"
+
+stitch:
+  projection: scans          # scans=平面长卷(平直) / panorama=球面(会弯)
+  group_size: 4              # 整体拼接失败时,分组拼接的每组张数
+  crop_black_border: true
+  conf: 0.5                  # 拼接置信度阈值。OpenCV默认1.0太严会丢首尾图,
+                             # 降到0.5可保住两端;素材更差可继续降(如0.3)
+
+output:
+  path: outputs/result.jpg
+  timestamp: true            # 文件名自动加时间戳,避免覆盖上次结果
+                             # 例:result_20260604_143000.jpg

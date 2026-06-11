@@ -1,0 +1,23 @@
+# 本地视频文件离线合成 → 输出 mp4(右击运行 dev/run_offline.py 读本文件)。
+# 与直播无关:读 input 目录里的多路视频,按标定每帧合成,写成 H.264 mp4。
+# 不拉流、不推流、不发现流,跑完即退并打印帧率统计。
+
+num_cams: 17               # 取几路(input 目录里按文件名顺序取前 N 路;需与标定一致)
+input: data/raw1            # 多路视频文件夹(crop_01.mp4 ..)
+output: outputs/pano.mp4   # 输出文件路径(超宽分段时自动加 _part1/_part2..)
+
+# 标定:显式 calib 优先;否则按 num_cams 自动从 calib_dir 挑(规则同 run_realtime)。
+# 离线模式不自动标定 —— 找不到就先跑一次直播服务(会自动标定存到 calib/),
+# 这里再按 num_cams 自动复用。
+calib_dir: calib
+calib_profile: ""          # 优先选文件名含此串的标定(区分 720p / 全分辨率);留空=不限
+# calib: calib/calib_17.npz   # (可选)显式指定标定文件,设了就忽略上面的自动挑选
+
+compose:
+  gpu: true                # true=GPU 合成(grid_sample) / false=CPU
+  gpu_decode: false        # true=全 GPU:NVDEC 硬解到显存(隐含 gpu=true,需 PyNvVideoCodec)
+  encoder: libx264         # libx264(CPU软编,最通用稳) / h264_nvenc(GPU硬编,省CPU)
+  split: 1                 # 1=单文件(超宽缩到4K内,直接能播) / 0=分段全分辨率 / N=至少切N段
+
+max_frames: 0              # 最多处理帧数(0=全部;>0 用于快速试跑 / 只测帧率)
+pipeline: true             # true=流水线并行(读/合成/写三线程,默认) / false=串行(诊断各段耗时)

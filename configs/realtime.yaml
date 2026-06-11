@@ -1,0 +1,71 @@
+# 实时拼接配置 —— dev/push_streams_synced.py 和 scripts/run_realtime.py(右击运行)都读这个文件。
+# 日常只改 num_cams 一个数字:右击跑 dev/push_streams_synced.py 推流,再右击跑 scripts/run_realtime.py 合成。
+
+num_cams: 6               # 仅 dev/push_streams_synced.py(测试推流)用:把本地视频推几路。
+                          # 实时拉流的路数 = 下面 cameras 列表的条数。
+
+# ── 摄像头地址(实时拉流就读这里,按列表顺序逐路拉)──
+# 真实场景:逐行写每台摄像头的 RTSP/RTMP 地址。
+# 测试场景:先用 dev/push_streams_synced.py 把本地视频推到 ZLM(cam01..camNN),这里填那些流地址。
+cameras:
+  - rtsp://127.0.0.1:8554/live/cam01
+  - rtsp://127.0.0.1:8554/live/cam02
+  - rtsp://127.0.0.1:8554/live/cam03
+  - rtsp://127.0.0.1:8554/live/cam04
+  - rtsp://127.0.0.1:8554/live/cam05
+  - rtsp://127.0.0.1:8554/live/cam06
+camera_names: []           # (可选)各路名字,与 cameras 一一对应;留空则标注 CAM 1..N
+reconnect_seconds: 3       # 流未就绪/断开后,隔几秒重试拉流
+pull_mode: per_stream          # 拉流线程:single(默认,单线程顺序,最稳)
+                           # per_stream(每路一个线程,更跟手、防一路卡住拖累全局,消除单线程拉流
+                           #            造成的丢帧抖动;但需自测稳定 —— 旧版 OpenCV 多路并发解码
+                           #            可能崩 async_lock,崩了就改回 single)
+
+# server:推流目标 —— output.url 留空时,用 host/rtsp_port/app + output.stream_name 拼推流地址;
+#         拉流地址完全由上面的 cameras 决定。
+server:
+  host: 127.0.0.1
+  rtsp_port: 8554           # 推流用的 RTSP 端口
+  app: live                # 应用名,推流地址形如 rtsp://host:rtsp_port/app/stream_name
+
+# 标定:按 num_cams 自动从 calib_dir 挑路数匹配的标定文件。
+calib_dir: calib
+calib_profile: ""       # 优先选文件名含此串的标定(区分 720p / 全分辨率);留空=不限
+# calib: calib/calib_720_4.npz   # (可选)显式指定标定;设了就忽略上面的自动挑选
+
+# 自动标定:找不到匹配标定时,run_realtime 直接从【直播流】录一段缓冲再标(无需先单独标定)。
+calibrate:
+  auto: true               # 找不到 num_cams 路的标定时,自动标定并存盘
+  force: false             # true=每次启动都重新标定(覆盖旧的);改了摄像头/位置时临时开
+  method: temporal         # temporal=录一段、逐对挑"匹配最多的时刻"(内容随时间出现/弱纹理,推荐)
+                           # median=各路取缓冲中值(内容常驻的普通摄像头,更快)
+  buffer_seconds: 30       # 录多长缓冲(要覆盖内容出现的完整周期)
+  buffer_samples: 80       # 缓冲采样多少帧/路(越多越稳,标定越慢;弱纹理/稀疏内容建议大)
+  detector: sift           # sift(弱纹理/低对比度更稳,推荐) / orb(快)
+  clahe: true              # 匹配前 CLAHE 局部增强(暗光/水墨/弱纹理必备)
+  model: translation       # translation=纯平移(同一镜头横向摇摄/弱纹理最稳,杜绝某路被压扁/转歪)
+                           # affine=相似变换(各路有安装角度/距离差异的真实多摄像头用) / homography
+  exposure: false           # 曝光补偿(拉平路间亮度)
+  seam: false              # Graph-cut 接缝(实时建议关)
+
+push:                      # dev/push_streams_synced.py 右击运行时读这里(把本地视频当摄像头推到服务器)
+  video_dir: data/raw3      # 本地视频源,按文件名 crop_01.mp4.. 顺序取 num_cams 路
+
+compose:
+  gpu: true                # true=GPU 合成(grid_sample) / false=CPU
+  encoder: libx264         # 推流编码(rust:false 时生效):
+                           #   libx264    = CPU软编 H.264,最通用稳(超宽也行);VLC 能正确读到帧率
+                           #   hevc_nvenc = GPU硬编H.265,省CPU、支持到8192宽,但码流常【不写帧率信息】
+                           #                -> VLC 拿不到 fps 会按最快渲染 = 快放
+                           #   h264_nvenc = GPU硬编H.264,但最大只4096宽,超宽全景用不了
+                           # 超宽全景想用 GPU 硬编又不快放:把 max_width 设 3840 + 用 h264_nvenc
+
+output:
+  push: true               # true=推流回服务器(VLC 可看) / false=只处理不输出
+  url: ""                  # 推流地址:填了就用它(真实场景指定推到哪);留空则用 server + stream_name 拼
+  stream_name: pano        # url 留空时:推到 rtsp://host:rtsp_port/app/stream_name(VLC 看这个)
+  label_cams: true         # 在全景上标注每路画面归属(camera_names 或 CAM 1..N)
+  max_width: 3840          # 推流宽度上限,超过才缩小。3840=缩到4K(实时编码扛得住,推荐)
+                           # 8192=全分辨率,但 7084 宽用 CPU(libx264/h264_cpu)编不动 -> 帧率暴跌、
+                           #      pano 推不出去、VLC 打不开。想全分辨率只能用 GPU(hevc_nvenc),
+                           #      但 H.265 又会让 VLC 快放 —— 所以实时推流建议 3840。
